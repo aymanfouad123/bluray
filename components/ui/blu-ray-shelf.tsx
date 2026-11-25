@@ -3,7 +3,8 @@
 import * as React from 'react';
 import { spring } from '@/lib/spring';
 import type { Movie } from '@/lib/collection';
-import { Hub, Print, releaseTarget, rubber, type DiscCascadeItem } from './disc-cascade-carousel';
+import { indexAt, releaseTarget, rubber } from './disc-cascade-carousel';
+import { Hub, Print, type DiscCascadeItem } from './disc-art';
 import './blu-ray-shelf.css';
 
 export type BluRayShelfProps = {
@@ -69,7 +70,7 @@ function CaseDisc({
     <div className="brs-disc" data-out={out ? '' : undefined} aria-hidden="true">
       <span className="brs-disc-edge" />
       <span className="brs-disc-face">
-        <span className="brs-disc-spin">
+        <span className="brs-disc-print">
           <img src={movie.poster} alt="" draggable={false} decoding="async" />
           <Print
             item={item}
@@ -96,32 +97,32 @@ export default function BluRayShelf({
   className = '',
 }: BluRayShelfProps) {
   const n = movies.length;
-  const start = Math.min(
-    Math.max(Math.round(controlledIndex ?? initialIndex), 0),
-    Math.max(n - 1, 0),
-  );
-  const [active, setActive] = React.useState(start);
-  const [discOut, setDiscOut] = React.useState(true);
+  const [selectedIndex, setSelectedIndex] = React.useState(initialIndex);
+  const active = indexAt(controlledIndex ?? selectedIndex, n, false);
+  const current = movies[active];
+  const [discMovie, setDiscMovie] = React.useState<string | null>(null);
   const [dragging, setDragging] = React.useState(false);
   const [settled, setSettled] = React.useState(true);
+  const discOut = !!current && discMovie === current.id;
+  const showDisc = discOut && settled && !dragging;
 
   const uid = 'brs' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const rootRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const rowRef = React.useRef<HTMLDivElement | null>(null);
   const caseRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
-
-  const E = React.useRef({
-    pos: start,
+  const followFocus = React.useRef<number | null>(null);
+  const motion = React.useRef({
+    pos: active,
     vel: 0,
-    target: start,
+    target: active,
     raf: 0,
     last: 0,
-    caseH: 320,
+    caseH: 240,
     reduced: false,
     drag: null as null | {
       id: number;
       x0: number;
+      y0: number;
       pos0: number;
       moved: boolean;
       samples: { t: number; x: number }[];
@@ -129,189 +130,183 @@ export default function BluRayShelf({
     clickBlock: false,
     wheel: 0,
     wheelAt: 0,
-    stepAt: 0,
+    stepAt: -Infinity,
   }).current;
 
-  const cb = React.useRef({ onIndexChange, active });
-  cb.current = { onIndexChange, active };
-
   const metrics = () => {
-    const h = E.caseH;
-    // Proportions from Viva Elite 136 × 171.5 × 12.5 mm, with a slightly
-    // thicker shelf spine so vertical titles stay readable.
-    const faceW = h * (136 / 171.5);
-    const depth = h * (12.5 / 171.5);
-    const spineW = Math.max(depth * 1.85, h * 0.085);
-    const gap = Math.max(4, h * 0.018);
-    return { faceW, spineW, depth, gap, h };
+    const h = motion.caseH;
+    return {
+      h,
+      faceW: h * (136 / 171.5),
+      depth: h * (12.5 / 171.5),
+      gap: Math.max(5, h * 0.025),
+    };
   };
 
   const paint = () => {
     const row = rowRef.current;
     if (!row || !n) return;
-    const { faceW, spineW, depth, gap, h } = metrics();
-    const pos = E.pos;
+    const { faceW, depth, gap, h } = metrics();
+    const pos = motion.pos;
+    const bounded = Math.min(Math.max(pos, 0), n - 1);
+    const starts: number[] = [];
     const widths: number[] = [];
     const openness: number[] = [];
-
-    for (let i = 0; i < n; i++) {
-      const d = Math.abs(i - pos);
-      const open = easeOut(Math.max(0, 1 - d));
-      openness[i] = open;
-      // Occupancy grows from spine strip → nearly full cover as it turns
-      widths[i] = spineW + (faceW * 0.92 - spineW) * open;
-    }
-
-    const starts: number[] = [];
     let cursor = 0;
+
     for (let i = 0; i < n; i++) {
       starts[i] = cursor;
+      const open = easeOut(Math.max(0, 1 - Math.abs(i - bounded)));
+      openness[i] = open;
+      widths[i] = depth + (faceW * 0.97 - depth) * open;
       cursor += widths[i] + gap;
     }
 
-    const i0 = Math.floor(pos);
-    const i1 = Math.min(i0 + 1, n - 1);
-    const t = pos - i0;
-    const focus0 = starts[i0] + widths[i0] * (0.15 + 0.35 * openness[i0]);
-    const focus1 = starts[i1] + widths[i1] * (0.15 + 0.35 * openness[i1]);
-    const focus = focus0 * (1 - t) + focus1 * t;
-    const total = cursor - gap;
+    const first = Math.floor(bounded);
+    const next = Math.min(first + 1, n - 1);
+    const fraction = bounded - first;
+    const center = (i: number) => starts[i] + widths[i] / 2;
+    const elasticOffset = Math.tanh(pos - bounded) * (faceW * 0.24);
+    const focus = center(first) * (1 - fraction) + center(next) * fraction + elasticOffset;
 
-    row.style.width = total.toFixed(2) + 'px';
-    row.style.height = h.toFixed(2) + 'px';
-    row.style.setProperty('--brs-case-h', h.toFixed(2) + 'px');
-    row.style.transform = 'translate3d(calc(50% - ' + focus.toFixed(2) + 'px), -50%, 0)';
+    row.style.height = h + 'px';
+    row.style.setProperty('--brs-depth', depth + 'px');
+    row.style.setProperty('--brs-face-w', faceW + 'px');
+    row.style.setProperty('--brs-reveal-offset', -faceW * 0.27 + 'px');
+    row.style.transform = 'translate3d(' + -focus + 'px, -50%, 0)';
 
     for (let i = 0; i < n; i++) {
       const el = caseRefs.current[i];
       if (!el) continue;
       const open = openness[i];
-      // Spine faces the camera at 90°; selected eases toward a shallow cover angle
-      const yaw = 90 - 72 * open;
-      const lift = open * h * 0.035;
-      const z = open * h * 0.1;
-      el.style.width = faceW.toFixed(2) + 'px';
-      el.style.height = h.toFixed(2) + 'px';
-      el.style.left = starts[i].toFixed(2) + 'px';
-      el.style.zIndex = '' + (20 + Math.round(open * 80) + i);
-      el.style.setProperty('--brs-open', open.toFixed(4));
-      el.style.setProperty('--brs-yaw', yaw.toFixed(3) + 'deg');
-      el.style.setProperty('--brs-lift', lift.toFixed(2) + 'px');
-      el.style.setProperty('--brs-z', z.toFixed(2) + 'px');
-      el.style.setProperty('--brs-depth', depth.toFixed(2) + 'px');
-      el.style.setProperty('--brs-spine-w', spineW.toFixed(2) + 'px');
-      el.style.setProperty('--brs-face-w', faceW.toFixed(2) + 'px');
-      el.style.opacity = '';
-      if (open > 0.55) el.dataset.active = '';
-      else delete el.dataset.active;
+      el.style.left = starts[i] + 'px';
+      el.style.zIndex = String(1 + Math.round(open * 20));
+      el.style.setProperty('--brs-open', String(open));
+      el.style.setProperty('--brs-yaw', 90 - 77 * open + 'deg');
+      el.style.setProperty('--brs-lift', open * h * 0.025 + 'px');
+      // Bring the extended disc clear of the neighboring spines at the selected yaw.
+      el.style.setProperty('--brs-z', open * h * 0.38 + 'px');
     }
   };
 
-  const frame_ = (now: number) => {
-    const dt = Math.min((now - (E.last || now)) / 1000, 1 / 20);
-    E.last = now;
-    if (E.reduced && !E.drag) {
-      E.pos = E.target;
-      E.vel = 0;
-    } else if (!E.drag) {
-      [E.pos, E.vel] = spring(E.pos, E.vel, E.target, dt, 13);
-    }
+  const stop = () => {
+    cancelAnimationFrame(motion.raf);
+    motion.raf = 0;
+    motion.last = 0;
+  };
+
+  const finish = () => {
+    stop();
+    motion.pos = motion.target;
+    motion.vel = 0;
     paint();
-    const done = !E.drag && Math.abs(E.pos - E.target) < 1e-3 && Math.abs(E.vel) < 1e-2;
-    if (done) {
-      E.pos = E.target;
-      E.vel = 0;
-      paint();
-      E.raf = 0;
-      E.last = 0;
-      setSettled(true);
+    setSettled(true);
+  };
+
+  const frame = (now: number) => {
+    const dt = Math.min((now - (motion.last || now)) / 1000, 1 / 20);
+    motion.last = now;
+    [motion.pos, motion.vel] = spring(motion.pos, motion.vel, motion.target, dt, 13);
+    if (Math.abs(motion.pos - motion.target) < 1e-3 && Math.abs(motion.vel) < 1e-2) {
+      finish();
       return;
     }
-    E.raf = requestAnimationFrame(frame_);
+    paint();
+    motion.raf = requestAnimationFrame(frame);
   };
 
-  const kick = () => {
-    setSettled(false);
-    if (!E.raf) E.raf = requestAnimationFrame(frame_);
-  };
-
-  const announce = (i: number) => {
-    if (i !== cb.current.active) {
-      setActive(i);
-      cb.current.onIndexChange?.(i);
-      setDiscOut(true);
+  const animate = () => {
+    if (motion.reduced || (motion.pos === motion.target && motion.vel === 0)) {
+      finish();
+    } else if (!motion.raf) {
+      setSettled(false);
+      motion.raf = requestAnimationFrame(frame);
     }
   };
 
-  const setTarget = (t: number) => {
-    if (!n) return;
-    E.target = Math.min(Math.max(t, 0), n - 1);
-    announce(Math.round(E.target));
-    kick();
+  const select = (index: number) => {
+    const next = indexAt(index, n, false);
+    if (!n || next === active) return;
+    if (controlledIndex == null) setSelectedIndex(next);
+    onIndexChange?.(next);
   };
 
-  const goTo = (i: number) => setTarget(Math.min(Math.max(i, 0), n - 1));
-  const step = (by: number) => setTarget(Math.round(E.target) + by);
-
-  React.useEffect(() => {
-    if (controlledIndex == null || !n) return;
-    if (Math.round(E.target) !== controlledIndex) goTo(controlledIndex);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controlledIndex, n]);
-
-  React.useEffect(() => {
-    if (n && E.target > n - 1) setTarget(n - 1);
+  React.useLayoutEffect(() => {
+    if (motion.drag?.moved) {
+      motion.drag = null;
+      motion.vel = 0;
+      setDragging(false);
+    }
+    motion.pos = Math.min(Math.max(motion.pos, 0), Math.max(n - 1, 0));
+    motion.target = active;
     paint();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n]);
-
-  React.useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const on = () => {
-      E.reduced = mq.matches;
-    };
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [E]);
+    animate();
+    return stop;
+  }, [active, n]);
 
   React.useLayoutEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
+    setDiscMovie(null);
+    if (followFocus.current === active && stageRef.current?.contains(document.activeElement)) {
+      caseRefs.current[active]?.focus({ preventScroll: true });
+    }
+    followFocus.current = null;
+  }, [active, current?.id]);
+
+  React.useLayoutEffect(() => {
+    if (controlledIndex == null && selectedIndex !== active) setSelectedIndex(active);
+  }, [active, controlledIndex, selectedIndex]);
+
+  React.useLayoutEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => {
+      motion.reduced = mq.matches;
+      if (motion.reduced && !motion.drag?.moved) finish();
+    };
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [active, n]);
+
+  React.useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
     const measure = () => {
-      const h = el.clientHeight || 320;
-      E.caseH = Math.min(440, Math.max(200, h * 0.82));
+      // The exposed cover and disc occupy about 1.3 case heights across.
+      // Reserve an extra margin for perspective and the focus indicators.
+      motion.caseH = Math.max(
+        0,
+        Math.min(400, stage.clientHeight * 0.82, (stage.clientWidth - 32) / 1.52),
+      );
       paint();
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [E, n]);
-
-  React.useEffect(() => () => cancelAnimationFrame(E.raf), [E]);
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [n]);
 
   React.useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
+    const stage = stageRef.current;
+    if (!stage) return;
     const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      if (n < 2 || motion.drag || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      const direction = Math.sign(e.deltaX);
+      if (indexAt(active + direction, n, false) === active) return;
       e.preventDefault();
       const now = performance.now();
-      if (now - E.wheelAt > 160) E.wheel = 0;
-      E.wheelAt = now;
-      E.wheel += e.deltaX;
-      if (Math.abs(E.wheel) > 50 && now - E.stepAt > 320) {
-        step(Math.sign(E.wheel));
-        E.wheel = 0;
-        E.stepAt = now;
+      if (now - motion.wheelAt > 160) motion.wheel = 0;
+      motion.wheelAt = now;
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientWidth : 1;
+      motion.wheel += e.deltaX * unit;
+      if (Math.abs(motion.wheel) > 50 && now - motion.stepAt > 250) {
+        select(active + Math.sign(motion.wheel));
+        motion.wheel = 0;
+        motion.stepAt = now;
       }
     };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [E]);
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', onWheel);
+  }, [active, controlledIndex, n, onIndexChange]);
 
   // Load display fonts once
   React.useEffect(() => {
@@ -325,134 +320,156 @@ export default function BluRayShelf({
     document.head.appendChild(link);
   }, []);
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || !n) return;
-    if ((e.target as Element).closest('[data-brs-ui]')) return;
-    E.drag = {
+  const toggleDisc = () => {
+    if (current) setDiscMovie(discOut ? null : current.id);
+  };
+
+  const pixelsPerCase = () => {
+    const { faceW, depth, gap } = metrics();
+    return Math.max(1, depth + faceW * 0.2 + gap);
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0 || n < 2) return;
+    motion.clickBlock = false;
+    motion.drag = {
       id: e.pointerId,
       x0: e.clientX,
-      pos0: E.pos,
+      y0: e.clientY,
+      pos0: motion.pos,
       moved: false,
       samples: [{ t: e.timeStamp, x: e.clientX }],
     };
   };
 
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = E.drag;
-    if (!d || d.id !== e.pointerId) return;
-    const dx = e.clientX - d.x0;
-    if (!d.moved) {
-      if (Math.abs(dx) < 6) return;
-      d.moved = true;
-      d.x0 = e.clientX;
-      d.pos0 = E.pos;
-      E.vel = 0;
-      rootRef.current?.setPointerCapture(e.pointerId);
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = motion.drag;
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x0;
+    if (!drag.moved) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(e.clientY - drag.y0)) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.moved = true;
+      drag.pos0 = motion.pos;
+      stop();
+      setDiscMovie(null);
       setDragging(true);
     }
-    const { faceW, spineW } = metrics();
-    const stepPx = spineW * 0.55 + faceW * 0.2;
-    const raw = d.pos0 - (e.clientX - d.x0) / stepPx;
-    E.pos = rubber(raw, n);
-    d.samples.push({ t: e.timeStamp, x: e.clientX });
-    if (d.samples.length > 6) d.samples.shift();
-    announce(Math.round(E.pos));
-    kick();
+    const position = drag.pos0 - dx / pixelsPerCase();
+    motion.pos = motion.reduced ? indexAt(position, n, false) : rubber(position, n);
+    drag.samples.push({ t: e.timeStamp, x: e.clientX });
+    if (drag.samples.length > 6) drag.samples.shift();
+    paint();
   };
 
-  const onPointerUp = (e: React.PointerEvent) => {
-    const d = E.drag;
-    if (!d || d.id !== e.pointerId) return;
-    E.drag = null;
-    if (!d.moved) return;
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = motion.drag;
+    if (!drag || drag.id !== e.pointerId) return;
+    motion.drag = null;
+    if (!drag.moved) return;
     setDragging(false);
-    E.clickBlock = true;
+    motion.clickBlock = true;
     window.setTimeout(() => {
-      E.clickBlock = false;
+      motion.clickBlock = false;
     }, 0);
-    const first = d.samples[0];
-    const last = d.samples[d.samples.length - 1];
-    const ms = Math.max(last.t - first.t, 1);
-    const { faceW, spineW } = metrics();
-    const stepPx = spineW * 0.55 + faceW * 0.2;
-    const v = e.type === 'pointercancel' ? 0 : (-(last.x - first.x) / ms / stepPx) * 1000;
-    E.vel = v;
-    setTarget(releaseTarget(E.pos, v, n, false));
+    const last = drag.samples[drag.samples.length - 1];
+    const first = drag.samples.find(sample => last.t - sample.t <= 100) ?? last;
+    const elapsed = Math.max(last.t - first.t, 1);
+    const released = e.type === 'pointerup';
+    const velocity =
+      released && !motion.reduced && e.timeStamp - last.t < 100
+        ? ((first.x - last.x) / elapsed / pixelsPerCase()) * 1000
+        : 0;
+    const releasedPosition = motion.pos;
+    motion.vel = velocity;
+    motion.target = active;
+    animate();
+    if (released) select(releaseTarget(releasedPosition, velocity, n, false));
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    let handled = true;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') step(1);
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') step(-1);
-    else if (e.key === 'Home') goTo(0);
-    else if (e.key === 'End') goTo(n - 1);
-    else if (e.key === 'Enter' || e.key === ' ') {
-      setDiscOut(v => !v);
-    } else handled = false;
-    if (handled) e.preventDefault();
+    if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || !n) return;
+    if (e.key === 'Escape' && discOut) {
+      e.preventDefault();
+      setDiscMovie(null);
+      return;
+    }
+    const startsOnCase = (e.target as HTMLElement).closest('.brs-case') !== null;
+    if (!startsOnCase && e.target !== e.currentTarget) return;
+    let next: number;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = active + 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = active - 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = n - 1;
+    else if (!startsOnCase && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      toggleDisc();
+      return;
+    } else return;
+
+    e.preventDefault();
+    if (indexAt(next, n, false) === active) return;
+    followFocus.current = startsOnCase ? indexAt(next, n, false) : null;
+    select(next);
   };
 
   const onCaseClick = (i: number) => {
-    if (E.clickBlock) return;
-    if (i === active) setDiscOut(v => !v);
-    else goTo(i);
+    if (motion.clickBlock) return;
+    if (i === active) toggleDisc();
+    else select(i);
   };
-
-  const current = movies[active];
-  const atStart = active <= 0;
-  const atEnd = active >= n - 1;
-  const showDisc = discOut && settled && !dragging;
 
   return (
     <div
-      ref={rootRef}
       className={'brs-root ' + className}
       role="region"
       aria-roledescription="carousel"
       aria-label={ariaLabel}
       tabIndex={0}
       data-dragging={dragging ? '' : undefined}
-      data-reduced={E.reduced ? '' : undefined}
       onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
     >
       <header className="brs-top">
         <strong className="brs-brand">Discroom</strong>
-        <span className="brs-eyebrow">Engineering shelf</span>
       </header>
 
-      {current ? (
-        <div className="brs-credits" key={'c' + active} aria-hidden="true">
-          <h2 className="brs-title brs-in">{current.title}</h2>
-          <dl className="brs-dl">
-            {current.director ? (
-              <div
-                className="brs-row brs-in"
-                style={{ ['--i' as string]: 1 } as React.CSSProperties}
-              >
-                <dt>Directed by</dt>
-                <dd>{current.director}</dd>
-              </div>
-            ) : null}
-            {current.year ? (
-              <div
-                className="brs-row brs-in"
-                style={{ ['--i' as string]: 2 } as React.CSSProperties}
-              >
-                <dt>Year</dt>
-                <dd>{current.year}</dd>
-              </div>
-            ) : null}
-          </dl>
-        </div>
-      ) : null}
+      <div className="brs-credits">
+        {current ? (
+          <>
+            <h1 className="brs-title">{current.title}</h1>
+            <dl className="brs-dl">
+              {current.director ? (
+                <div className="brs-credit">
+                  <dt>Directed by</dt>
+                  <dd>{current.director}</dd>
+                </div>
+              ) : null}
+              {current.year ? (
+                <div className="brs-credit">
+                  <dt>Year</dt>
+                  <dd>{current.year}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </>
+        ) : null}
+      </div>
 
-      <div ref={stageRef} className="brs-stage">
+      <div
+        ref={stageRef}
+        className="brs-stage"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        onPointerLeave={e => {
+          if (!motion.drag?.moved && motion.drag?.id === e.pointerId) motion.drag = null;
+        }}
+      >
+        {n === 0 ? <p className="brs-empty">No films on the shelf.</p> : null}
         <div className="brs-shadow-rail" aria-hidden="true" />
-        <div ref={rowRef} className="brs-row">
+        <div ref={rowRef} className="brs-track" data-revealed={showDisc ? '' : undefined}>
           {movies.map((movie, i) => {
             const isActive = i === active;
             return (
@@ -463,30 +480,30 @@ export default function BluRayShelf({
                 }}
                 type="button"
                 className="brs-case"
-                data-active={isActive ? '' : undefined}
                 tabIndex={isActive ? 0 : -1}
                 aria-roledescription="slide"
                 aria-label={
-                  i + 1 + ' of ' + n + ': ' + movie.title + (movie.year ? ', ' + movie.year : '')
+                  isActive
+                    ? (discOut ? 'Hide disc for ' : 'Show disc for ') + movie.title
+                    : 'Select ' + movie.title
                 }
+                aria-expanded={isActive ? discOut : undefined}
                 aria-current={isActive ? 'true' : undefined}
                 onClick={() => onCaseClick(i)}
                 style={{ ['--brs-accent' as string]: movie.accent } as React.CSSProperties}
               >
                 <span className="brs-object">
+                  <span className="brs-back" />
                   <span className="brs-endcap brs-endcap-top" />
+                  <span className="brs-endcap brs-endcap-right" />
                   <span className="brs-endcap brs-endcap-bot" />
                   <span className="brs-spine">
                     <span className="brs-spine-plastic" />
                     <span className="brs-spine-band">
                       <Mark />
-                      <span className="brs-num">{pad(i + 1)}</span>
                     </span>
                     <span className="brs-spine-print">
                       <span className="brs-spine-title">{movie.title}</span>
-                      <span className="brs-spine-meta">
-                        {[movie.director, movie.year].filter(Boolean).join(' · ')}
-                      </span>
                     </span>
                   </span>
                   <span className="brs-face">
@@ -500,7 +517,7 @@ export default function BluRayShelf({
                         alt=""
                         draggable={false}
                         decoding="async"
-                        loading={Math.abs(i - start) > 3 ? 'lazy' : undefined}
+                        loading={Math.abs(i - active) > 3 ? 'lazy' : undefined}
                       />
                     </span>
                     <span className="brs-gloss" />
@@ -514,35 +531,47 @@ export default function BluRayShelf({
         </div>
       </div>
 
-      <div className="brs-hint" aria-hidden="true">
-        Drag · ← → · Enter for disc
-      </div>
-
-      {n > 1 ? (
-        <div className="brs-ctl" data-brs-ui="">
-          <button
-            type="button"
-            className="brs-btn"
-            aria-label="Previous film"
-            disabled={atStart}
-            onClick={() => step(-1)}
-          >
-            <Arrow dir={-1} />
-          </button>
-          <span className="brs-count" aria-hidden="true">
-            <b>{pad(active + 1)}</b> / {pad(n)}
-          </span>
-          <button
-            type="button"
-            className="brs-btn"
-            aria-label="Next film"
-            disabled={atEnd}
-            onClick={() => step(1)}
-          >
-            <Arrow dir={1} />
-          </button>
-        </div>
-      ) : null}
+      <footer className="brs-ctl">
+        {current ? (
+          <>
+            <button
+              type="button"
+              className="brs-btn brs-toggle"
+              aria-expanded={discOut}
+              onClick={toggleDisc}
+            >
+              {discOut ? 'Hide disc' : 'Show disc'}
+            </button>
+            <div className="brs-nav">
+              {n > 1 ? (
+                <button
+                  type="button"
+                  className="brs-btn"
+                  aria-label="Previous film"
+                  aria-disabled={active === 0}
+                  onClick={() => select(active - 1)}
+                >
+                  <Arrow dir={-1} />
+                </button>
+              ) : null}
+              <span className="brs-count" aria-hidden="true">
+                <b>{pad(active + 1)}</b> / {pad(n)}
+              </span>
+              {n > 1 ? (
+                <button
+                  type="button"
+                  className="brs-btn"
+                  aria-label="Next film"
+                  aria-disabled={active === n - 1}
+                  onClick={() => select(active + 1)}
+                >
+                  <Arrow dir={1} />
+                </button>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </footer>
 
       <div className="brs-sr" aria-live="polite" aria-atomic="true">
         {current
