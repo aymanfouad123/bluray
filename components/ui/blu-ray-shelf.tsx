@@ -40,11 +40,25 @@ function Arrow({ dir }: { dir: -1 | 1 }) {
   );
 }
 
-function Mark() {
+function Mark({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="brs-mark" aria-hidden="true">
-      <i />
-      Blu-ray
+    <span className={'brs-mark' + (compact ? ' brs-mark-compact' : '')} aria-hidden="true">
+      <svg className="brs-mark-disc" viewBox="0 0 24 14" fill="none" aria-hidden="true">
+        <ellipse cx="8" cy="7" rx="6.2" ry="5.4" stroke="currentColor" strokeWidth="1.6" />
+        <path
+          d="M14.2 3.2c1.5.9 2.5 2.2 2.5 3.8s-1 2.9-2.5 3.8"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M17.2 2.2c2 1.2 3.3 2.9 3.3 4.8s-1.3 3.6-3.3 4.8"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="brs-mark-text">{compact ? 'Blu-ray' : 'Blu-ray Disc'}</span>
     </span>
   );
 }
@@ -133,6 +147,22 @@ export default function BluRayShelf({
     stepAt: -Infinity,
   }).current;
 
+  const tilt = React.useRef({
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    glare: 0,
+    vg: 0,
+    targetX: 0,
+    targetY: 0,
+    targetGlare: 0,
+    mx: 30,
+    my: 20,
+    raf: 0,
+    last: 0,
+  }).current;
+
   const metrics = () => {
     const h = motion.caseH;
     return {
@@ -141,6 +171,87 @@ export default function BluRayShelf({
       depth: h * (12.5 / 171.5),
       gap: Math.max(5, h * 0.025),
     };
+  };
+
+  const writeTilt = (index: number) => {
+    const el = caseRefs.current[index];
+    if (!el) return;
+    el.style.setProperty('--brs-tilt-x', tilt.x.toFixed(3) + 'deg');
+    el.style.setProperty('--brs-tilt-y', tilt.y.toFixed(3) + 'deg');
+    el.style.setProperty('--brs-glare', tilt.glare.toFixed(3));
+    el.style.setProperty('--mx', tilt.mx.toFixed(1) + '%');
+    el.style.setProperty('--my', tilt.my.toFixed(1) + '%');
+  };
+
+  const clearTilt = (index: number) => {
+    const el = caseRefs.current[index];
+    if (!el) return;
+    el.style.removeProperty('--brs-tilt-x');
+    el.style.removeProperty('--brs-tilt-y');
+    el.style.removeProperty('--brs-glare');
+    el.style.removeProperty('--mx');
+    el.style.removeProperty('--my');
+  };
+
+  const stopTilt = () => {
+    cancelAnimationFrame(tilt.raf);
+    tilt.raf = 0;
+    tilt.last = 0;
+  };
+
+  const tiltFrame = (now: number) => {
+    const dt = Math.min((now - (tilt.last || now)) / 1000, 1 / 20);
+    tilt.last = now;
+    [tilt.x, tilt.vx] = spring(tilt.x, tilt.vx, tilt.targetX, dt, 16);
+    [tilt.y, tilt.vy] = spring(tilt.y, tilt.vy, tilt.targetY, dt, 16);
+    [tilt.glare, tilt.vg] = spring(tilt.glare, tilt.vg, tilt.targetGlare, dt, 12);
+    writeTilt(active);
+    const settledTilt =
+      Math.abs(tilt.x - tilt.targetX) < 0.01 &&
+      Math.abs(tilt.y - tilt.targetY) < 0.01 &&
+      Math.abs(tilt.glare - tilt.targetGlare) < 0.005 &&
+      Math.abs(tilt.vx) < 0.02 &&
+      Math.abs(tilt.vy) < 0.02 &&
+      Math.abs(tilt.vg) < 0.01;
+    if (settledTilt) {
+      tilt.x = tilt.targetX;
+      tilt.y = tilt.targetY;
+      tilt.glare = tilt.targetGlare;
+      tilt.vx = 0;
+      tilt.vy = 0;
+      tilt.vg = 0;
+      writeTilt(active);
+      stopTilt();
+      return;
+    }
+    tilt.raf = requestAnimationFrame(tiltFrame);
+  };
+
+  const animateTilt = () => {
+    if (motion.reduced) {
+      tilt.x = 0;
+      tilt.y = 0;
+      tilt.vx = 0;
+      tilt.vy = 0;
+      tilt.glare = 0.35;
+      tilt.vg = 0;
+      tilt.targetX = 0;
+      tilt.targetY = 0;
+      tilt.targetGlare = 0.35;
+      tilt.mx = 28;
+      tilt.my = 18;
+      writeTilt(active);
+      stopTilt();
+      return;
+    }
+    if (!tilt.raf) tilt.raf = requestAnimationFrame(tiltFrame);
+  };
+
+  const resetTilt = () => {
+    tilt.targetX = 0;
+    tilt.targetY = 0;
+    tilt.targetGlare = 0;
+    animateTilt();
   };
 
   const paint = () => {
@@ -158,7 +269,7 @@ export default function BluRayShelf({
       starts[i] = cursor;
       const open = easeOut(Math.max(0, 1 - Math.abs(i - bounded)));
       openness[i] = open;
-      widths[i] = depth + (faceW * 0.97 - depth) * open;
+      widths[i] = depth + (faceW * 1.04 - depth) * open;
       cursor += widths[i] + gap;
     }
 
@@ -246,6 +357,19 @@ export default function BluRayShelf({
 
   React.useLayoutEffect(() => {
     setDiscMovie(null);
+    clearTilt(active);
+    tilt.x = 0;
+    tilt.y = 0;
+    tilt.vx = 0;
+    tilt.vy = 0;
+    tilt.glare = motion.reduced ? 0.35 : 0;
+    tilt.vg = 0;
+    tilt.targetX = 0;
+    tilt.targetY = 0;
+    tilt.targetGlare = motion.reduced ? 0.35 : 0;
+    tilt.mx = 28;
+    tilt.my = 18;
+    writeTilt(active);
     if (followFocus.current === active && stageRef.current?.contains(document.activeElement)) {
       caseRefs.current[active]?.focus({ preventScroll: true });
     }
@@ -261,6 +385,16 @@ export default function BluRayShelf({
     const update = () => {
       motion.reduced = mq.matches;
       if (motion.reduced && !motion.drag?.moved) finish();
+      if (motion.reduced) {
+        tilt.targetX = 0;
+        tilt.targetY = 0;
+        tilt.targetGlare = 0.35;
+        tilt.mx = 28;
+        tilt.my = 18;
+        animateTilt();
+      } else {
+        resetTilt();
+      }
     };
     update();
     mq.addEventListener('change', update);
@@ -308,6 +442,15 @@ export default function BluRayShelf({
     return () => stage.removeEventListener('wheel', onWheel);
   }, [active, controlledIndex, n, onIndexChange]);
 
+  React.useEffect(() => {
+    const onBlur = () => resetTilt();
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      stopTilt();
+    };
+  }, [active]);
+
   // Load display fonts once
   React.useEffect(() => {
     const href =
@@ -354,6 +497,7 @@ export default function BluRayShelf({
       stop();
       setDiscMovie(null);
       setDragging(true);
+      resetTilt();
     }
     const position = drag.pos0 - dx / pixelsPerCase();
     motion.pos = motion.reduced ? indexAt(position, n, false) : rubber(position, n);
@@ -385,6 +529,27 @@ export default function BluRayShelf({
     motion.target = active;
     animate();
     if (released) select(releaseTarget(releasedPosition, velocity, n, false));
+  };
+
+  const onFacePointerMove = (e: React.PointerEvent<HTMLElement>, index: number) => {
+    if (index !== active || motion.reduced || motion.drag?.moved || e.pointerType !== 'mouse')
+      return;
+    const face = e.currentTarget;
+    const rect = face.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    tilt.targetX = -ny * 7;
+    tilt.targetY = nx * 11;
+    tilt.targetGlare = 1;
+    tilt.mx = ((nx + 1) / 2) * 100;
+    tilt.my = ((ny + 1) / 2) * 100;
+    animateTilt();
+  };
+
+  const onFacePointerLeave = (index: number) => {
+    if (index !== active) return;
+    resetTilt();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -472,6 +637,7 @@ export default function BluRayShelf({
         <div ref={rowRef} className="brs-track" data-revealed={showDisc ? '' : undefined}>
           {movies.map((movie, i) => {
             const isActive = i === active;
+            const near = Math.abs(i - active) <= 2;
             return (
               <button
                 key={movie.id}
@@ -500,17 +666,34 @@ export default function BluRayShelf({
                   <span className="brs-spine">
                     <span className="brs-spine-plastic" />
                     <span className="brs-spine-band">
-                      <Mark />
+                      <Mark compact />
                     </span>
                     <span className="brs-spine-print">
                       <span className="brs-spine-title">{movie.title}</span>
+                      {movie.year ? <span className="brs-spine-year">{movie.year}</span> : null}
                     </span>
+                    <span className="brs-spine-gloss" />
                   </span>
-                  <span className="brs-face">
+                  <span
+                    className="brs-face"
+                    onPointerMove={e => onFacePointerMove(e, i)}
+                    onPointerLeave={() => onFacePointerLeave(i)}
+                  >
                     <span className="brs-plastic">
                       <Mark />
                     </span>
                     <span className="brs-inlay">
+                      {near ? (
+                        <img
+                          className="brs-bleed"
+                          src={movie.poster}
+                          alt=""
+                          aria-hidden="true"
+                          draggable={false}
+                          decoding="async"
+                          loading={Math.abs(i - active) > 1 ? 'lazy' : undefined}
+                        />
+                      ) : null}
                       <img
                         className="brs-poster"
                         src={movie.poster}
@@ -519,8 +702,13 @@ export default function BluRayShelf({
                         decoding="async"
                         loading={Math.abs(i - active) > 3 ? 'lazy' : undefined}
                       />
+                      <span className="brs-banner">BLU-RAY + DIGITAL</span>
+                      <span className="brs-vignette" />
                     </span>
                     <span className="brs-gloss" />
+                    <span className="brs-glare" />
+                    <span className="brs-sheen" />
+                    <span className="brs-wrap" />
                   </span>
                   {isActive ? <CaseDisc movie={movie} index={i} uid={uid} out={showDisc} /> : null}
                 </span>
