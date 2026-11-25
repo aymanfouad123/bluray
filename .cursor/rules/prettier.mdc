@@ -1,0 +1,17 @@
+---
+description: Keep Prettier configured and used for formatting in this project
+alwaysApply: true
+---
+
+# Prettier
+
+This project must stay configured with Prettier locally (not only VS Code defaults).
+
+Required files:
+- `.prettierrc.json` (or `.prettierrc`)
+- `.prettierignore`
+- `prettier` as an exact-version `devDependency`
+- `format` / `format:check` scripts in `package.json`
+- `.vscode/settings.json` with `esbenp.prettier-vscode` as default formatter and format-on-save
+
+When scaffolding or fixing tooling, create these if missing. Prefer formatting with the project Prettier config rather than editor-only settings.

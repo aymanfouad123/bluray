@@ -1,0 +1,423 @@
+/* The container is the optical stage. One unit of case width represents 136 mm. */
+.lc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  isolation: isolate;
+  pointer-events: none;
+}
+.lc-fit {
+  position: relative;
+  width: min(48cqw, 59cqh);
+  aspect-ratio: 136 / 171.5;
+  perspective: 180cqh;
+}
+.lc-open .lc-fit {
+  width: min(39cqw, 56cqh);
+}
+.lc-object {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.lc-angled .lc-object {
+  transform: rotateZ(5deg) rotateX(9deg) rotateY(29deg);
+}
+.lc-shadow {
+  position: absolute;
+  bottom: -1.5%;
+  left: 5%;
+  width: 98%;
+  height: 6%;
+  border-radius: 50%;
+  background: #29333768;
+  filter: blur(2.1cqh);
+  transform: rotate(-1deg);
+}
+.lc-angled .lc-shadow {
+  left: 4%;
+  bottom: -1%;
+  width: 109%;
+  transform: rotate(5deg);
+  background: #29333780;
+}
+.lc-open .lc-shadow {
+  left: -45%;
+  width: 190%;
+  height: 8%;
+}
+.lc-front,
+.lc-leaf,
+.lc-hinge,
+.lc-spine {
+  position: absolute;
+  height: 100%;
+}
+.lc-front {
+  inset: 0;
+  border-radius: 4.1% / 3.4%;
+  overflow: hidden;
+}
+.lc-plastic,
+.lc-interior,
+.lc-spine-plastic {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    95deg,
+    #163e89,
+    #3892d0 1.3%,
+    #1257ae 2.7%,
+    #3989cb 5%,
+    #226cc4 55%,
+    #1353ac 96%,
+    #173f89 99%
+  );
+  border-radius: inherit;
+  box-shadow:
+    inset 0.4cqh 0.3cqh 0.3cqh #b1e5ff96,
+    inset -0.46cqh -0.46cqh 0.25cqh #062e80,
+    inset 0 0 0 0.15cqh #114a9c;
+}
+.lc-plastic:after {
+  content: '';
+  position: absolute;
+  inset: 1% 1.3%;
+  border: 1px solid #76baff65;
+  border-radius: inherit;
+}
+.lc-photographic .lc-plastic {
+  background: #1e65ac url('/mockup/elite-face.webp') center/100% 100%;
+}
+.lc-photographic .format-mark,
+.lc-hybrid .format-mark {
+  display: none;
+}
+.format-mark {
+  position: absolute;
+  top: 1.7%;
+  left: 0;
+  right: 0;
+  color: #e9f0ff;
+  display: grid;
+  justify-items: center;
+  font: italic 600 1cqh Georgia;
+  text-shadow: 0 1px #00529e;
+}
+.format-mark i {
+  display: block;
+  width: 4.4cqh;
+  height: 2.7cqh;
+  border: solid currentColor;
+  border-width: 0.4cqh 0.85cqh 0.4cqh 0;
+  border-radius: 50%;
+  transform: skew(-20deg);
+}
+.format-mark i:before {
+  content: '';
+  display: block;
+  margin: 0.25cqh;
+  width: 1.8cqh;
+  height: 0.65cqh;
+  border: solid currentColor;
+  border-width: 0 0 0.65cqh 0.6cqh;
+  border-radius: 30% 60% 40% 40%;
+}
+.lc-inlay,
+.lc-sleeve,
+.lc-booklet {
+  position: absolute;
+}
+/* 129 × 149 mm printed panel. Dark paper fills the margins of theatrical-format artwork. */
+.lc-inlay,
+.lc-sleeve {
+  width: 94.85294%;
+  height: 86.88047%;
+  left: 2.57353%;
+  bottom: 1.85%;
+}
+.lc-inlay {
+  background: #141418;
+}
+.lc-poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  color: #eee;
+}
+.lc-sleeve {
+  border-radius: 0.4%;
+  background: linear-gradient(
+    100deg,
+    #fff2,
+    transparent 2.3%,
+    transparent 88%,
+    #fff0 94%,
+    #fff2 99.4%,
+    transparent
+  );
+  box-shadow:
+    inset 0.14cqh 0 0.08cqh #fff6,
+    inset 0 0.12cqh 0.1cqh #fff6,
+    inset -0.17cqh -0.2cqh 0.12cqh #090e144d;
+}
+.lc-angled .lc-sleeve {
+  background: linear-gradient(
+    108deg,
+    #fff3,
+    transparent 3%,
+    transparent 12%,
+    #fff1 15%,
+    transparent 21%,
+    transparent 97%,
+    #fff3
+  );
+}
+.lc-wrap {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url('/mockup/film-creases.png') center/100% 100%;
+  opacity: 0.32;
+  mask-image:
+    linear-gradient(105deg, #000, transparent 26%, transparent 70%, #000),
+    linear-gradient(#000, transparent 15%, transparent 85%, #000);
+}
+.lc-crafted .lc-wrap {
+  background: repeating-linear-gradient(62deg, transparent 0 1.4%, #fff7 1.5%, transparent 1.8% 3%);
+  opacity: 0.22;
+}
+.lc-spine {
+  right: 100%;
+  top: 0;
+  width: 9.19118%;
+  transform-origin: right;
+  transform: rotateY(-90deg);
+  overflow: hidden;
+  border-radius: 12% / 2%;
+}
+.lc-spine-plastic {
+  background: linear-gradient(90deg, #073e94, #1567be 26%, #5ba3d6 75%, #1850a4);
+}
+.lc-spine-print {
+  position: absolute;
+  inset: 11.27% 0 1.85%;
+  display: grid;
+  place-items: center;
+  background: #252529;
+  color: #f6e4d6;
+  writing-mode: vertical-rl;
+  font:
+    italic 500 2.35cqh/1 Georgia,
+    serif;
+}
+.lc-front {
+  transform: translateZ(0.1px);
+}
+.lc-open .lc-object {
+  transform: rotateX(7deg) rotateZ(-2deg);
+}
+.lc-left,
+.lc-right {
+  width: 100%;
+  border-radius: 4% / 3%;
+}
+.lc-left {
+  right: 54.6%;
+  transform-origin: right;
+  transform: rotateY(-14deg);
+}
+.lc-right {
+  left: 54.6%;
+  transform-origin: left;
+  transform: rotateY(8deg);
+}
+.lc-interior {
+  background: linear-gradient(128deg, #5cafe3, #267bbf 36%, #1963ad 86%, #408acc);
+}
+.lc-photographic .lc-interior {
+  background: #247bc9 url('/mockup/elite-face.webp') center bottom / 110% 117%;
+}
+.lc-hybrid .lc-interior {
+  background:
+    linear-gradient(145deg, #72b4e3a3, #2868a6b3),
+    url('/mockup/elite-face.webp') center bottom / 110% 117%;
+}
+.lc-hybrid .lc-plastic {
+  box-shadow:
+    inset 0.45cqh 0.32cqh 0.3cqh #e4f5ffa3,
+    inset -0.4cqh -0.35cqh 0.3cqh #093b8f;
+}
+.lc-hybrid .lc-sleeve:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/mockup/film-creases.png') center/100% 100%;
+  opacity: 0.13;
+  mask-image: linear-gradient(90deg, #000, transparent 4%, transparent 96%, #000);
+}
+.lc-frame {
+  position: absolute;
+  inset: 2.4% 2.5%;
+  border-radius: 3%;
+  border: 0.4cqh solid #145da5;
+  box-shadow:
+    inset 0.1cqh 0.2cqh 0.15cqh #aacff0,
+    0 0.14cqh 0.12cqh #8ebde9;
+}
+.lc-hinge {
+  left: 45.4%;
+  width: 9.2%;
+  border-radius: 5%;
+  background: linear-gradient(
+    90deg,
+    #084281,
+    #5a9ed6 12%,
+    #236bb4 20%,
+    #3782c7 70%,
+    #73b0dd 86%,
+    #134e9a
+  );
+}
+.lc-booklet {
+  inset: 8% 9% 8% 11%;
+  background: #151519;
+  box-shadow:
+    1px 2px 1px #e1dcce,
+    2px 3px 1px #163d69;
+}
+.lc-clip {
+  position: absolute;
+  left: 6%;
+  width: 13%;
+  height: 5%;
+  background: linear-gradient(165deg, #8bc6ebaa, #4188cba6);
+  border: 1px solid #89bae2;
+  border-radius: 0 36% 36% 0;
+  box-shadow: 1px 2px 2px #15457b;
+}
+.lc-clip.upper {
+  top: 24%;
+}
+.lc-clip.lower {
+  bottom: 24%;
+}
+.lc-well,
+.lc-disc {
+  position: absolute;
+  top: 53%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.lc-well {
+  width: 92.8%;
+  box-shadow:
+    0 1px 1px #aedfff,
+    inset 0.45cqh 0.5cqh 0.55cqh #123e79;
+}
+.lc-disc {
+  width: 88.2353%;
+  background: conic-gradient(
+    from 35deg,
+    #c2ac9b,
+    #596c7e,
+    #eee0cc,
+    #afa1a2,
+    #f5e6c8,
+    #83a6ac,
+    #d8c5bb
+  );
+  box-shadow: 0.18cqh 0.4cqh 0.48cqh #16416f;
+}
+.lc-disc-print {
+  position: absolute;
+  inset: 1.6%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 15% 0, #44302c, #2a1b1d 58%, #170f14);
+  color: #ebddc7;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 14% 8% 10%;
+}
+.lc-disc-print small {
+  font: 600 1.1cqh/1.6 Arial;
+  letter-spacing: 0.15em;
+}
+.lc-disc-print b {
+  font: italic 500 3.8cqh/0.95 Georgia;
+  margin-top: 3%;
+}
+.lc-disc-print span {
+  font: 1.25cqh Arial;
+  margin-top: auto;
+}
+.lc-hub {
+  position: absolute;
+  inset: 40%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #3c8bc4 28%,
+    #9ac9e5 30%,
+    #337ab0 34%,
+    #285a8d 43%,
+    #95afc1 46%,
+    #64636c 60%,
+    #a6a6ac 63%,
+    #4a464b 68%,
+    #b5a9aa 71%
+  );
+}
+
+/* End faces share the spine's 12.5 mm depth. Their height is relative to the 171.5 mm body. */
+.lc-endcap {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 7.28863%;
+  border-radius: 3% / 22%;
+  background: linear-gradient(#124795, #438cce 38%, #123c7c 47%, #10498d 55%, #549ad6 85%, #2b72b4);
+}
+.lc-endcap.top {
+  bottom: 100%;
+  transform-origin: bottom;
+  transform: rotateX(90deg);
+}
+.lc-endcap.bottom {
+  top: 100%;
+  transform-origin: top;
+  transform: rotateX(-90deg);
+}
+/* Hybrid confines photography to the exposed crown and uses a separately lit molded body. */
+.lc-hybrid .lc-plastic:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/mockup/elite-face.webp') center/100% 100%;
+  mask-image: linear-gradient(black 0 10.5%, transparent 13%);
+}
+.lc-hybrid .lc-plastic {
+  background: linear-gradient(
+    91deg,
+    #154989,
+    #65a8dc 1.5%,
+    #377ab8 3.1%,
+    #1e6eb5 4%,
+    #398cca 49%,
+    #4c99d0 95%,
+    #0f4c91 99%,
+    #4888bf
+  );
+}
+.lc-photographic .lc-left .lc-interior,
+.lc-hybrid .lc-left .lc-interior {
+  background: #307fc0 url('/mockup/clear-polymer.webp') center/100% 100%;
+}
