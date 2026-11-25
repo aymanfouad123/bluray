@@ -163,13 +163,15 @@ export default function BluRayShelf({
     last: 0,
   }).current;
 
+  // mm proportions at Blu-ray height 171.5: header 19.3, bottom 3.2, side rims 3.5,
+  // art window 99.3×149 (2:3), face ~106.3, depth 12.5.
   const metrics = () => {
     const h = motion.caseH;
     return {
       h,
-      faceW: h * (136 / 171.5),
+      faceW: h * (106.3 / 171.5),
       depth: h * (12.5 / 171.5),
-      gap: Math.max(5, h * 0.025),
+      gap: Math.max(5, h * 0.028),
     };
   };
 
@@ -405,11 +407,10 @@ export default function BluRayShelf({
     const stage = stageRef.current;
     if (!stage) return;
     const measure = () => {
-      // The exposed cover and disc occupy about 1.3 case heights across.
-      // Reserve an extra margin for perspective and the focus indicators.
+      // Slimmer 2:3 face + disc reveal need less horizontal budget than the old 136mm case.
       motion.caseH = Math.max(
         0,
-        Math.min(400, stage.clientHeight * 0.82, (stage.clientWidth - 32) / 1.52),
+        Math.min(400, stage.clientHeight * 0.82, (stage.clientWidth - 32) / 1.35),
       );
       paint();
     };
@@ -637,7 +638,6 @@ export default function BluRayShelf({
         <div ref={rowRef} className="brs-track" data-revealed={showDisc ? '' : undefined}>
           {movies.map((movie, i) => {
             const isActive = i === active;
-            const near = Math.abs(i - active) <= 2;
             return (
               <button
                 key={movie.id}
@@ -661,18 +661,32 @@ export default function BluRayShelf({
                 <span className="brs-object">
                   <span className="brs-back" />
                   <span className="brs-endcap brs-endcap-top" />
-                  <span className="brs-endcap brs-endcap-right" />
+                  <span className="brs-endcap brs-endcap-right">
+                    <span className="brs-insert-edge" />
+                  </span>
                   <span className="brs-endcap brs-endcap-bot" />
                   <span className="brs-spine">
                     <span className="brs-spine-plastic" />
                     <span className="brs-spine-band">
                       <Mark compact />
                     </span>
-                    <span className="brs-spine-print">
-                      <span className="brs-spine-title">{movie.title}</span>
-                      {movie.year ? <span className="brs-spine-year">{movie.year}</span> : null}
+                    <span className="brs-spine-art">
+                      <img
+                        className="brs-spine-poster"
+                        src={movie.poster}
+                        alt=""
+                        draggable={false}
+                        decoding="async"
+                        loading={Math.abs(i - active) > 3 ? 'lazy' : undefined}
+                      />
+                      <span className="brs-spine-shade" />
+                      <span className="brs-spine-print">
+                        <span className="brs-spine-title">{movie.title}</span>
+                        {movie.year ? <span className="brs-spine-year">{movie.year}</span> : null}
+                      </span>
                     </span>
                     <span className="brs-spine-gloss" />
+                    <span className="brs-spine-dim" />
                   </span>
                   <span
                     className="brs-face"
@@ -683,17 +697,6 @@ export default function BluRayShelf({
                       <Mark />
                     </span>
                     <span className="brs-inlay">
-                      {near ? (
-                        <img
-                          className="brs-bleed"
-                          src={movie.poster}
-                          alt=""
-                          aria-hidden="true"
-                          draggable={false}
-                          decoding="async"
-                          loading={Math.abs(i - active) > 1 ? 'lazy' : undefined}
-                        />
-                      ) : null}
                       <img
                         className="brs-poster"
                         src={movie.poster}
@@ -702,13 +705,13 @@ export default function BluRayShelf({
                         decoding="async"
                         loading={Math.abs(i - active) > 3 ? 'lazy' : undefined}
                       />
-                      <span className="brs-banner">BLU-RAY + DIGITAL</span>
                       <span className="brs-vignette" />
                     </span>
                     <span className="brs-gloss" />
                     <span className="brs-glare" />
                     <span className="brs-sheen" />
                     <span className="brs-wrap" />
+                    <span className="brs-face-dim" />
                   </span>
                   {isActive ? <CaseDisc movie={movie} index={i} uid={uid} out={showDisc} /> : null}
                 </span>
