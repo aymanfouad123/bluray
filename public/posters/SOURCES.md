@@ -6,7 +6,7 @@ Artwork provided by TMDB image CDN; all artwork belongs to its respective rights
 - grand-budapest: https://image.tmdb.org/t/p/w500/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg
 - interstellar: https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg
 - in-the-mood: https://image.tmdb.org/t/p/w500/iYypPT4bhqXfq1b6EnmxvRt6b2Y.jpg
-- perfect-days: https://image.tmdb.org/t/p/w500/aIkGJ7mL2zvZGmVdmJp1kNISlGt.jpg
-- fallen-angels: https://image.tmdb.org/t/p/w500/yyM9BPdwttK5LKZSLvHae7QPKo1.jpg
-- paris-texas: https://image.tmdb.org/t/p/w500/aRxTymZbTWsMi2jW1n26QJHPL2D.jpg
+- perfect-days: https://image.tmdb.org/t/p/w780/tvUHVSTJV9ITON3oyHaWp7oaAc8.jpg
+- fallen-angels: https://image.tmdb.org/t/p/w780/yyM9BPdwttK5LKZSLvHae7QPKo1.jpg
+- paris-texas: https://image.tmdb.org/t/p/w780/sP27Qm4THyRZyHjHYMfIDtJP6YE.jpg
 - there-will-be-blood: https://image.tmdb.org/t/p/w500/fa0RDkAlCec0STeMNAhPaF89q6U.jpg

@@ -45,7 +45,7 @@ export const seeds: Movie[] = [
     title: 'Perfect Days',
     year: '2023',
     director: 'Wim Wenders',
-    poster: 'https://image.tmdb.org/t/p/w780/aIkGJ7mL2zvZGmVdmJp1kNISlGt.jpg',
+    poster: 'https://image.tmdb.org/t/p/w780/tvUHVSTJV9ITON3oyHaWp7oaAc8.jpg',
     accent: '#65a5c3',
   },
   {
@@ -61,7 +61,7 @@ export const seeds: Movie[] = [
     title: 'Paris, Texas',
     year: '1984',
     director: 'Wim Wenders',
-    poster: 'https://image.tmdb.org/t/p/w780/aRxTymZbTWsMi2jW1n26QJHPL2D.jpg',
+    poster: 'https://image.tmdb.org/t/p/w780/sP27Qm4THyRZyHjHYMfIDtJP6YE.jpg',
     accent: '#b4523f',
   },
   {
