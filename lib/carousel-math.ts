@@ -25,3 +25,9 @@ export function releaseTarget(pos: number, velocity: number, n: number, loop: bo
   t = Math.min(Math.max(t, here - 3), here + 3);
   return loop ? t : Math.min(Math.max(t, 0), n - 1);
 }
+
+/** Smooth ease-out curve for opening a case out of the spine row. */
+export function easeOutCase(t: number): number {
+  const clamped = Math.min(Math.max(t, 0), 1);
+  return 1 - Math.pow(1 - clamped, 2.4);
+}

@@ -4,6 +4,7 @@ export interface Movie {
   year?: string;
   director?: string;
   poster: string;
+  fallbackPoster?: string;
   accent: string;
 }
 export const seeds: Movie[] = [
